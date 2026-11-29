@@ -19,14 +19,58 @@ block() { printf 'Blocked by .claude/hooks/guard-bash.sh: %s\n' "$1" >&2; exit 2
 # --title/--notes before looking. Then split at ; && || | newlines, $( ` ( ) { } and check every
 # piece wherever git, gh or wrangler appears in it, so prefixes (timeout, env, then, npx -y,
 # cd x &&) and global options (git -C, --no-pager) don't hide a command.
+# Heredoc bodies: a << outside quotes, $[ ], ${ }, array subscripts and (( )) arithmetic, and not
+# <<<, starts a heredoc when its word is a plain word (a letter, _ or a quote first; no $ or
+# backtick). The word is dropped and the rest of the line kept (bash runs it). The body starts
+# after the first newline outside quotes and not escaped, and each terminator ends one heredoc in
+# turn. Quotes, $( ), (( )), $[ ], ${ } and subscripts are tracked across lines. A heredoc that
+# never ends is checked as commands after all, so a misread << cannot hide what follows it.
 strip_messages() {
   awk '
-    hd != "" { if ($0 ~ "^[[:space:]]*" hd "[[:space:]]*\\)?[[:space:]]*$") hd = ""; next }
-    { line = $0
-      if (match(line, /(^|[^<])<<-?[[:space:]]*["\047]?[A-Za-z_][A-Za-z0-9_]*["\047]?/)) {
-        tag = substr(line, RSTART, RLENGTH); pre = (substr(tag, 1, 2) == "<<") ? 0 : 1; gsub(/^[^<]?<<-?[[:space:]]*|["\047]/, "", tag); hd = tag
-        line = substr(line, 1, RSTART - 1 + pre) }
-      print line }' |
+    BEGIN { qh = nq = nb = sp = pd = bd = bb = body = 0; q = "" }
+    function bare(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); sub(/\)$/, "", s); sub(/[[:space:]]+$/, "", s); return s }
+    body { buf[nb++] = $0; if (bare($0) == tag[qh]) qh++; if (qh == nq) qh = nq = nb = body = 0; next }
+    { line = $0; n = length(line); out = ""; i = 1; ws = 1; cont = 0
+      while (i <= n) {
+        c = substr(line, i, 1); c2 = substr(line, i, 2); pw = ws; ws = 0
+        if (q == "s") { if (c == "\047") q = ""; out = out c; i++; continue }
+        if (c == "\\" && q != "") { out = out c2; i += 2; continue }
+        if (q == "a") { if (c == "\047") q = ""; out = out c; i++; continue }
+        if (q == "d" && c == "\"") { q = ""; out = out c; i++; continue }
+        if (c2 == "$(" && substr(line, i + 2, 1) != "(") { sq[++sp] = q; sd[sp] = 0; q = ""; out = out c2; i += 2; ws = 1; continue }
+        if (q == "d") { out = out c; i++; continue }
+        if (c == "\\") { if (i == n) cont = 1; out = out c2; i += 2; continue }
+        if (c == "\047") { q = "s"; out = out c; i++; continue }
+        if (c2 == "$\047") { q = "a"; out = out c2; i += 2; continue }
+        if (c == "\"") { q = "d"; out = out c; i++; continue }
+        if (c2 == "${") { bb++; out = out c2; i += 2; continue }
+        if (bb && c == "{") bb++; else if (bb && c == "}") bb--
+        if (c2 == "$[") { bd++; out = out c2; i += 2; continue }
+        if (c == "[" && i > 1 && substr(line, i - 1, 1) ~ /[A-Za-z0-9_]/) { bd++; out = out c; i++; continue }
+        if (bd && c == "[") bd++; else if (bd && c == "]") bd--
+        if (pd == 0 && c2 == "((") { pd = 2; out = out c2; i += 2; ws = 1; continue }
+        if (c == "(") { if (pd) pd++; else if (sp) sd[sp]++; out = out c; i++; ws = 1; continue }
+        if (c == ")") { if (pd) pd--; else if (sp && sd[sp]) sd[sp]--; else if (sp) q = sq[sp--]; out = out c; i++; ws = 1; continue }
+        if (c == "#" && pw) { out = out substr(line, i); break }
+        if (c2 == "<<" && pd == 0 && bd == 0 && bb == 0) {
+          if (substr(line, i + 2, 1) == "<") { out = out "<<<"; i += 3; continue }
+          j = i + 2; if (substr(line, j, 1) == "-") j++
+          while (substr(line, j, 1) ~ /[ \t]/) j++
+          w = ""; raw = ""; wq = ""
+          while (j <= n) { d = substr(line, j, 1)
+            if (wq != "") { if (d == wq) wq = ""; else w = w d; raw = raw d; j++; continue }
+            if (d ~ /[[:space:];&|<>()`]/) break
+            raw = raw d
+            if (d == "\047" || d == "\"") wq = d; else if (d == "\\") { j++; w = w substr(line, j, 1); raw = raw substr(line, j, 1) } else w = w d
+            j++ }
+          if (w != "" && raw ~ /^[A-Za-z_"\047]/ && raw !~ /[$`]/) { tag[nq++] = w; out = out " "; i = j; continue }
+        }
+        if (c ~ /[ \t;&|]/) ws = 1
+        out = out c; i++
+      }
+      print out
+      if (nq && q == "" && !cont) body = 1 }
+    END { for (k = 0; k < nb; k++) print buf[k] }' |
   sed -E "s/(^|[[:space:]])(-m|--message|--body|--title|--notes|-t)([[:space:]]+|=)(\"([^\"\\\\]|\\\\.)*\"|'[^']*'|[^[:space:]]+)/\1/g"
 }
 check() { # $1: one piece of the command

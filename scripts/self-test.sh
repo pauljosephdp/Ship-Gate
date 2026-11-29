@@ -1206,6 +1206,38 @@ hook_case 0 'git commit -m "x; then git push origin main && git tag v1.0.0"'
 hook_case 0 $'git commit -F - <<\'EOF\'\nfix: guard\n\ngit tag v3.13.0 and git push origin main are blocked\nEOF'
 hook_case 0 'git commit -m "guard: block git push origin main for agents"'
 hook_case 0 'gh pr create --title x --body "never git push origin main here"'
+# Heredocs: bash runs the rest of the line that starts one; only the lines after it are text.
+hook_case 2 $'cat <<EOF > f; git push origin main\nbody\nEOF'
+hook_case 2 $'cat <<EOF\nbody\nEOF\ngit push origin main'
+hook_case 2 $'cat <<\'A\' <<\'B\'\nx\nA\ny\nB\ngit push origin main'
+# << in arithmetic is a shift, and << inside quotes is text: neither starts a heredoc.
+hook_case 2 'x=$((a<<b)); git push origin main'
+hook_case 2 '((x = a << b)); git push origin main'
+hook_case 2 'git commit -m "x <<EOF" && git push origin main'
+hook_case 2 $'git commit -m "a\n<<X" -q\ngit push origin main'
+hook_case 2 $'echo \'<<X\'\ngit push origin main'
+# A heredoc word bash reads differently ($'…', a backtick) must not hide what follows.
+hook_case 2 $'cat <<$\'EOF\'\nbody\nEOF\ngit push origin main'
+hook_case 2 $'echo `cat <<EOF`\nx\nEOF\ngit push origin main'
+# << in $[ ], ${ } and array subscripts is a shift or text, not a heredoc.
+hook_case 2 $'x=$[1<<2]\ngit push origin main'
+hook_case 2 $'echo ${v:1<<2}\ngit push origin main'
+hook_case 2 $'echo ${a[i<<b]}\ngit push origin main'
+hook_case 2 $'a[1<<2]=x\ngit push origin main'
+hook_case 2 $'echo ${x:-<<}\ngit push origin main'
+# The body starts after the first newline outside quotes and not escaped.
+hook_case 2 $'cat <<EOF; echo "a\n"; git push origin main\nEOF'
+hook_case 2 $'cat <<EOF \\\n&& git push origin main\nEOF'
+# A # starts a comment only at the start of a word; an unterminated heredoc hides nothing.
+hook_case 2 $'(true)#\'\necho \'<<X\'\ngit push origin main'
+hook_case 2 $'echo a\\ #\'\n<<X\'\ngit push origin main'
+hook_case 2 $'x="$(case a in a) echo "<<X";; esac)"\ngit push origin main'
+hook_case 2 $'x="$(case a in a) echo " <<\\X ";; esac)"\ngit push origin main\nX'
+# The message heredocs agents write must still pass.
+hook_case 0 $'echo $[1+1]\ngit commit -m "$(cat <<\'EOF\'\nsubject\n\ngit push origin main is blocked\nEOF\n)"'
+hook_case 0 $'git commit -m "$(cat <<\'EOF\'\nsubject\n\ngit push origin main is blocked\nEOF\n)"'
+hook_case 0 $'cat <<\'A\' <<\'B\'\ngit push origin main\nA\ngit tag v1.0.0\nB'
+hook_case 0 $'git commit -F - <<-EOF\n\tgit push origin main\n\tEOF'
 hook_case 2 'git push --all origin'
 hook_case 2 'git push origin main&'
 hook_case 0 'grep -rn "git push origin main" README.md'

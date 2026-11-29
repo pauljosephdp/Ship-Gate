@@ -25,7 +25,7 @@ export function assetsIgnore(root) {
     const anchored = r.startsWith('/');
     const body = r.replace(/^\//, '').replace(/\/$/, '/**');
     const re = body.split('**').map((part) => part.split('*').map(escapeRe).join('[^/]*')).join('.*');
-    return new RegExp(anchored || body.includes('/') ? `^${re}$` : `(^|/)${re}(/|$)`);
+    return new RegExp(anchored || r.replace(/^\//, '').replace(/\/$/, '').includes('/') ? `^${re}$` : `(^|/)${re}(/|$)`);
   });
   return { rules, ignored: (rel) => CONTROL_FILES.has(rel) || rel.startsWith('_worker.js') || res.some((r) => r.test(rel)) };
 }
@@ -55,7 +55,7 @@ export function htmlFiles(root) {
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-const attr = (tag, name) => tag.match(new RegExp(`\\b${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(2).find((v) => v !== undefined);
+const attr = (tag, name) => tag.match(new RegExp(`(?:^|[\\s<])${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(2).find((v) => v !== undefined);
 export const metaTags = (html) => [...html.matchAll(/<meta\b[^>]*>/gi)].map((m) => m[0]);
 export const metaContent = (html, name) => {
   const tag = metaTags(html).find((t) => (attr(t, 'name') ?? '').toLowerCase() === name);

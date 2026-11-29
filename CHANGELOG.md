@@ -1,5 +1,20 @@
 # Changelog
 
+## v4.2.1 — 2026-11-29
+
+**Fixed**
+- **`.assetsignore`:** a `dir/` line now matches that folder at any depth, as in gitignore and Cloudflare; it matched only at the root, so the gate checked files Cloudflare does not serve.
+- **`standard: conform`:** the `conform:check` script no longer passes as the bare conform call when a second command follows on a new line or through `$(…)` or backticks.
+- **Attribute reads:** `data-name`, `data-href` and similar no longer count as `name`, `href`, so the meta, canonical, hreflang and image checks read the right attribute.
+- **`Link` headers:** a `;` inside a quoted parameter (`title="a;b"`) no longer splits it into parameters that fail to parse.
+- **HTML entities:** an out-of-range numeric entity (`&#99999999;`) decodes to U+FFFD instead of crashing the text checks.
+- **`llms.txt` links:** a link to another host that only starts with `siteUrl` (`https://example.com.evil/`) is no longer treated as on-site, and a malformed percent-escape is reported as a failure instead of crashing the check.
+- **`serve-static.mjs`:** a redirect to a non-ASCII folder (`/日本` → `/日本/`) is percent-encoded; it crashed the server and every browser test after it.
+- **Hardening:** the live checks strip a trailing slash from `SHIP_GATE_SITE_URL` (config validation already rejects one), and `results.mjs` writes to `.ship-gate` outside Actions, like the other scripts.
+- **`guard-bash.sh` (this repo's agent hook, not site-facing):** blocks combined force flags (`-fu`), tags without `v` or with a pre-release suffix, and `wrangler versions secret put`; a here-string (`<<<word`) no longer hides the rest of its line.
+
+Intent and plan: `docs/intent/2026-11-29-bug-hunt-fixes/`.
+
 ## v4.2.0 — 2026-11-15
 
 **Added**

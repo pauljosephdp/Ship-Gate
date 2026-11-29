@@ -88,8 +88,8 @@ export const CRAWLER_TOKEN = /^[A-Za-z][A-Za-z0-9._-]{1,40}$/;
 // ── Text ──
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', rdquo: '”',
   ldquo: '“', ndash: '–', mdash: '—', hellip: '…', copy: '©', reg: '®', trade: '™' };
-export const decode = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
-  .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+export const decode = (s) => s.replace(/&#(\d+);/g, (_, n) => (+n <= 0x10ffff ? String.fromCodePoint(+n) : '\ufffd'))
+  .replace(/&#x([0-9a-f]+);/gi, (_, n) => (parseInt(n, 16) <= 0x10ffff ? String.fromCodePoint(parseInt(n, 16)) : '\ufffd'))
   .replace(/&([a-z]+);/gi, (m, n) => NAMED[n.toLowerCase()] ?? m);
 // The words a reader sees: no scripts, styles, templates, comments, SVG or tags.
 export const visibleText = (html) => decode((html.match(/<body\b[\s\S]*<\/body>/i)?.[0] ?? html)
@@ -255,7 +255,7 @@ export function parseLinkHeader(value) {
     if (!m) return { target: null, rels: [], problems: [`"${p.slice(0, 60)}" does not start with <URI>`] };
     const params = {};
     const problems = [];
-    for (const raw of m[2].split(';').map((x) => x.trim()).filter(Boolean)) {
+    for (const raw of (m[2].match(/(?:[^;"]|"[^"]*")+/g) ?? []).map((x) => x.trim()).filter(Boolean)) {
       const pm = raw.match(/^([A-Za-z0-9!#$&+.^_`|~*-]+)\s*(?:=\s*("([^"]*)"|[^\s";]+))?$/);
       if (!pm) { problems.push(`<${m[1]}>: parameter "${raw.slice(0, 40)}" does not parse`); continue; }
       const k = pm[1].toLowerCase();

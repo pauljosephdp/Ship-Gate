@@ -14,7 +14,7 @@
 // refuses /static/ on purpose (a plain-text 404: replay off) warns instead.
 // No dependencies: Node built-ins only.
 
-const site = process.env.SHIP_GATE_SITE_URL;
+const site = process.env.SHIP_GATE_SITE_URL?.replace(/\/+$/, '');
 const apiHost = process.env.SHIP_GATE_POSTHOG_API_HOST || 'https://eu.i.posthog.com';
 const testKey = process.env.SHIP_GATE_POSTHOG_TEST_KEY;
 const KEY = /ph[cx]_[A-Za-z0-9]{20,}/g;

@@ -23,9 +23,9 @@ strip_messages() {
   awk '
     hd != "" { if ($0 ~ "^[[:space:]]*" hd "[[:space:]]*\\)?[[:space:]]*$") hd = ""; next }
     { line = $0
-      if (match(line, /<<-?[[:space:]]*["\047]?[A-Za-z_][A-Za-z0-9_]*["\047]?/)) {
-        tag = substr(line, RSTART, RLENGTH); gsub(/<<-?[[:space:]]*|["\047]/, "", tag); hd = tag
-        line = substr(line, 1, RSTART - 1) }
+      if (match(line, /(^|[^<])<<-?[[:space:]]*["\047]?[A-Za-z_][A-Za-z0-9_]*["\047]?/)) {
+        tag = substr(line, RSTART, RLENGTH); pre = (substr(tag, 1, 2) == "<<") ? 0 : 1; gsub(/^[^<]?<<-?[[:space:]]*|["\047]/, "", tag); hd = tag
+        line = substr(line, 1, RSTART - 1 + pre) }
       print line }' |
   sed -E "s/(^|[[:space:]])(-m|--message|--body|--title|--notes|-t)([[:space:]]+|=)(\"([^\"\\\\]|\\\\.)*\"|'[^']*'|[^[:space:]]+)/\1/g"
 }
@@ -36,11 +36,11 @@ check() { # $1: one piece of the command
   if [[ ! $seg =~ git([[:space:]]+[^[:space:]]+)*[[:space:]]+stash[[:space:]]+push ]] && [[ $seg =~ (^|[^[:alnum:]_./-])git([[:space:]]+[^[:space:]]+)*[[:space:]]+push([[:space:]]|$) ]]; then
     push="$(sed -E 's/.*[[:space:]]push([[:space:]]|$)//; s/[0-9]*[<>]+&?[^[:space:]]*//g' <<<"$seg" | tr -d "\"'(){}\`")"
     grep -qE -- '--no-verify' <<<"$push" && block "git push --no-verify skips the repository's checks."
-    grep -qE -- '(^|[[:space:]])(--force|-f)([[:space:]]|$)|(^|[[:space:]])\+[^[:space:]]' <<<"$push" \
+    grep -qE -- '(^|[[:space:]])(--force|-[a-zA-Z]*f[a-zA-Z]*)([[:space:]]|$)|(^|[[:space:]])\+[^[:space:]]' <<<"$push" \
       && block "force-push rewrites history. Use --force-with-lease on your own branch, never on main."
     grep -qE -- '(^|[[:space:]:+])(refs/heads/)?(main|master)([[:space:]]|$)' <<<"$push" \
       && block "pushing to main or master. Push a branch and open a pull request; main changes only through a merged PR."
-    grep -qE -- '(^|[[:space:]])--(tags|follow-tags|mirror|all)([[:space:]]|$)|refs/tags/|(^|[[:space:]:])v[0-9]+\.[0-9]+\.[0-9]+([[:space:]]|$)' <<<"$push" \
+    grep -qE -- '(^|[[:space:]])--(tags|follow-tags|mirror|all)([[:space:]]|$)|refs/tags/|(^|[[:space:]:])v?[0-9]+\.[0-9]+\.[0-9]+([-+][^[:space:]]*)?([[:space:]]|$)' <<<"$push" \
       && block "pushing tags. Only the release job tags, and only green commits on main."
     # No destination of its own ("git push", "git push origin", "git push origin HEAD"): git
     # pushes the current branch, so check which branch that is.
@@ -70,7 +70,7 @@ check() { # $1: one piece of the command
       && block "wrangler deploy, rollback and delete change production. Cloudflare Workers Builds deploys main; a rollback is a person's call in the dashboard."
     grep -qE "$wr(versions[[:space:]]+(deploy|upload)|pages[[:space:]]+deploy|triggers[[:space:]]+deploy)" <<<"$seg" \
       && block "this wrangler command changes production. Workers Builds deploys main."
-    grep -qE "${wr}secret[[:space:]]+(put|delete|bulk)" <<<"$seg" && block "Worker secrets are set by a person in the dashboard, never by an agent."
+    grep -qE "${wr}(versions[[:space:]]+)?secret[[:space:]]+(put|delete|bulk)" <<<"$seg" && block "Worker secrets are set by a person in the dashboard, never by an agent."
     grep -qE "${wr}d1[[:space:]].*--remote" <<<"$seg" && block "a remote D1 command writes to or reads production data. Use --local."
     grep -qE "$wr(r2[[:space:]]+object|kv[[:space:]]+(key|bulk))[[:space:]]+(put|delete)" <<<"$seg" && block "R2 and KV writes change production data."
     grep -qE "$wr(r2[[:space:]]+bucket|kv[[:space:]]+namespace|d1|queues|vectorize|hyperdrive)[[:space:]]+(create|delete|update)" <<<"$seg" \

@@ -30,7 +30,7 @@ export const STANDARDS_DELEGATED = {
     check: 'conform:check',
     // The whole script is the conform call: nothing chained after it (|| true, ; exit 0) and no --report,
     // which makes conform exit 0, so a failing rule fails the check.
-    run: /^\s*node\s+(?:\.\/)?scripts\/standard\/conform\.mjs(?=[^&|;]*\s--final\b)(?![^&|;]*\s--report\b)[^&|;]*$/,
+    run: /^\s*node\s+(?:\.\/)?scripts\/standard\/conform\.mjs(?=[^&|;\n\r`$]*\s--final\b)(?![^&|;\n\r`$]*\s--report\b)[^&|;\n\r`$]*$/,
     runText: 'node scripts/standard/conform.mjs --ci --final',
     guards: ['node-pin'],
   },

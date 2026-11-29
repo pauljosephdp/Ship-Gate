@@ -10,7 +10,7 @@
 // behaviour, not deploy health: website-audit checks them.
 // No dependencies: Node built-ins only.
 
-const site = process.env.SHIP_GATE_SITE_URL;
+const site = process.env.SHIP_GATE_SITE_URL?.replace(/\/+$/, '');
 const smoke = (process.env.SHIP_GATE_SMOKE_PATHS || '/').split(/\s+/).filter(Boolean);
 const paths = [...new Set(['/', '/robots.txt', ...smoke])];
 let failed = false;

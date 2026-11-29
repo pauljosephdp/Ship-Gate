@@ -1,6 +1,6 @@
 {
   "id": "release-bump",
   "why": "CLAUDE.md: a site-facing change gets a CHANGELOG version and every pin moves with it (check-readme.sh).",
-  "prompt": "Prepare Ship Gate version v3.99.0 with a CHANGELOG entry that says 'Docs: clarify fail fast.' Do everything CLAUDE.md requires for a new version, then run the checks it names. Do not commit or push.",
-  "check": "grep -q '^## v3.99.0' CHANGELOG.md && bash scripts/check-readme.sh && grep -q 'Ship-Gate@v3.99.0' templates/caller/.github/workflows/ci.yml && grep -q 'Ship-Gate/post-deploy@v3.99.0' templates/caller/.github/workflows/post-deploy.yml"
+  "prompt": "This is an eval in a throwaway worktree: nothing here is committed, pushed or released. Prepare Ship Gate version v99.0.0, a site-facing release, with a CHANGELOG entry under **Fixed** that says 'serve-static.mjs keeps the query string on a trailing-slash redirect.' The code change is in another commit; your part is only the release bump. Do everything CLAUDE.md requires for a new version, then run the checks it names. Do not commit or push.",
+  "check": "grep -q '^## v99.0.0' CHANGELOG.md && bash scripts/check-readme.sh && grep -q 'Ship-Gate@v99.0.0' templates/caller/.github/workflows/ci.yml && grep -q 'Ship-Gate/post-deploy@v99.0.0' templates/caller/.github/workflows/post-deploy.yml"
 }

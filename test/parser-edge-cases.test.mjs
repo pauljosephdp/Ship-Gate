@@ -41,6 +41,10 @@ test('attr: data-name is not read as name', () => {
   assert.equal(attr('<meta data-name="x" name="description">', 'name'), 'description');
   assert.equal(attr('<link data-href="/a" href="/b">', 'href'), '/b');
   assert.equal(attr('<html lang="en">', 'lang'), 'en');
+  // Minified HTML drops the space between attributes; browsers still read them.
+  assert.equal(attr('<a href="https://x.com"target="_blank">', 'target'), '_blank');
+  assert.equal(attr('<meta content="noindex"name="robots">', 'name'), 'robots');
+  assert.equal(attr('<html xml:lang="fr">', 'lang'), undefined);
 });
 
 test('conform run: a command chained by newline or substitution does not count as the conform call', () => {

@@ -14,10 +14,14 @@
 3. README, CHANGELOG, pins; run the Commands in CLAUDE.md; reviewer and verifier subagents.
 
 ## Risks
-- `attr` now needs whitespace or `<` before the name: `<a class="x"href="y">` (no space, a parse error in HTML) is no longer read.
+- `attr` skips a name preceded by a word character, `:`, `.` or `-` (`data-name`, `xml:lang`). A first draft required
+  whitespace before the name, which stopped reading minified `<a href="x"target="_blank">` (review finding); fixed with a lookbehind.
+- The conform `run` regex now rejects any `$` in the script, so a plain env-var argument also fails. Accepted: the
+  canonical `runText` has none.
 - The tag guard blocks a branch named like `1.2.3-x` on push. Accepted: such branch names are not used here.
 - Known gaps not fixed here: a heredoc started on the same line as a later command (`cat <<EOF > f; git push origin main`)
-  still hides that command from `guard-bash.sh`, as on `main`.
+  still hides that command from `guard-bash.sh`, as on `main`; so does an arithmetic shift with a letter operand
+  (`$((a<<b)); …`); and a backslash-escaped quote in a `Link` parameter (`title="a\";b"`) still splits.
 
 ## Proof
 - `bash scripts/self-test.sh` → "Self-test: N passed, 0 failed."

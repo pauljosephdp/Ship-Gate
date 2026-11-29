@@ -55,7 +55,7 @@ export function htmlFiles(root) {
   return out.sort((a, b) => a.path.localeCompare(b.path));
 }
 
-const attr = (tag, name) => tag.match(new RegExp(`(?:^|[\\s<])${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(2).find((v) => v !== undefined);
+const attr = (tag, name) => tag.match(new RegExp(`(?<![\\w:.-])${name}\\s*=\\s*("([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(2).find((v) => v !== undefined);
 export const metaTags = (html) => [...html.matchAll(/<meta\b[^>]*>/gi)].map((m) => m[0]);
 export const metaContent = (html, name) => {
   const tag = metaTags(html).find((t) => (attr(t, 'name') ?? '').toLowerCase() === name);

@@ -20,7 +20,7 @@ block() { printf 'Blocked by .claude/hooks/guard-bash.sh: %s\n' "$1" >&2; exit 2
 # piece wherever git, gh or wrangler appears in it, so prefixes (timeout, env, then, npx -y,
 # cd x &&) and global options (git -C, --no-pager) don't hide a command.
 # Heredoc bodies: a << outside quotes, $[ ], ${ }, array subscripts and (( )) arithmetic, and not
-# <<<, starts a heredoc when its word is a plain word (a letter, _, a quote or \ first; no $ or
+# <<<, starts a heredoc when its word is a plain word (a letter, _ or a quote first; no $ or
 # backtick). The word is dropped and the rest of the line kept (bash runs it). The body starts
 # after the first newline outside quotes and not escaped, and each terminator ends one heredoc in
 # turn. Quotes, $( ), (( )), $[ ], ${ } and subscripts are tracked across lines. A heredoc that
@@ -45,7 +45,8 @@ strip_messages() {
         if (c == "\"") { q = "d"; out = out c; i++; continue }
         if (c2 == "${") { bb++; out = out c2; i += 2; continue }
         if (bb && c == "{") bb++; else if (bb && c == "}") bb--
-        if (c2 == "$[" || (c == "[" && i > 1 && substr(line, i - 1, 1) ~ /[A-Za-z0-9_]/)) { bd++; out = out c; i++; continue }
+        if (c2 == "$[") { bd++; out = out c2; i += 2; continue }
+        if (c == "[" && i > 1 && substr(line, i - 1, 1) ~ /[A-Za-z0-9_]/) { bd++; out = out c; i++; continue }
         if (bd && c == "[") bd++; else if (bd && c == "]") bd--
         if (pd == 0 && c2 == "((") { pd = 2; out = out c2; i += 2; ws = 1; continue }
         if (c == "(") { if (pd) pd++; else if (sp) sd[sp]++; out = out c; i++; ws = 1; continue }
@@ -62,7 +63,7 @@ strip_messages() {
             raw = raw d
             if (d == "\047" || d == "\"") wq = d; else if (d == "\\") { j++; w = w substr(line, j, 1); raw = raw substr(line, j, 1) } else w = w d
             j++ }
-          if (w != "" && raw ~ /^[A-Za-z_"\047\\]/ && raw !~ /[$`]/) { tag[nq++] = w; out = out " "; i = j; continue }
+          if (w != "" && raw ~ /^[A-Za-z_"\047]/ && raw !~ /[$`]/) { tag[nq++] = w; out = out " "; i = j; continue }
         }
         if (c ~ /[ \t;&|]/) ws = 1
         out = out c; i++

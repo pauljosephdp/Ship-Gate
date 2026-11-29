@@ -12,9 +12,12 @@
 - A false block of a heredoc an agent writes. Covered by the allow cases: `-m "$(cat <<'EOF' … EOF )"`, `-F - <<-EOF`,
   two heredocs on one line, plus the existing `git commit -F - <<'EOF'` case.
 - awk differences: no gawk-only features; self-test passes with mawk 1.3.4 and gawk.
-- Still a misread, but no bypass: `let x=1<<2` reads as a heredoc, as bash does; backticks are not tracked as a
-  substitution; a `case` pattern's `)` inside `$( )` closes it early. A misread `<<` can hide lines only when a later
-  line matches its word exactly, because an unterminated heredoc is checked as commands.
+- Misreads that hide a command only when a later line matches the misread word exactly (an unterminated heredoc is
+  checked as commands): a heredoc inside backticks; a `#` right after a backslash-newline; a backslash-newline inside a
+  heredoc word (`<<E\` + `OF`); a `case` pattern's `)` inside `$( )`. The base hook missed all of these too. `<<\X`
+  (backslash first) is not taken as a heredoc, as in the base hook, so its body is checked.
+- False blocks: `${x:-{}` leaves the brace count open, so later heredoc bodies in that command are checked as commands.
+- `let x=1<<2` reads as a heredoc, as bash does.
 
 ## Proof
 - `bash scripts/self-test.sh` → 0 failed (7, then 12 more, of the new cases fail before each scanner change).

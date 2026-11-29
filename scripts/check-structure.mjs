@@ -104,9 +104,10 @@ if (existsSync(llms)) {
   const text = readFileSync(llms, 'utf8');
   const links = [...text.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]);
   for (const href of new Set(links)) {
-    const path = href.startsWith(siteUrl) ? href.slice(siteUrl.length) || '/' : href.startsWith('/') ? href : null;
+    const path = href.startsWith(siteUrl) && /^(?:[/?#]|$)/.test(href.slice(siteUrl.length)) ? href.slice(siteUrl.length) || '/' : href.startsWith('/') ? href : null;
     if (!path) continue;
-    const clean = decodeURIComponent(path.split(/[?#]/)[0]);
+    let clean;
+    try { clean = decodeURIComponent(path.split(/[?#]/)[0]); } catch { bad('llms-links', 'llms.txt', `links to ${href}, which is not a valid URL.`); continue; }
     const candidates = clean.endsWith('/') ? [clean + 'index.html'] : [clean, clean + '.html', clean + '/index.html'];
     if (!candidates.some((c) => existsSync(join(root, c)) && statSync(join(root, c)).isFile())) bad('llms-links', 'llms.txt', `links to ${href}, which the build does not emit.`);
   }

@@ -14,7 +14,7 @@
 
 import { RULES, parseRobots, parseSitemap } from './discovery.mjs';
 
-const site = process.env.SHIP_GATE_SITE_URL;
+const site = process.env.SHIP_GATE_SITE_URL?.replace(/\/+$/, '');
 let levels = {};
 try { levels = JSON.parse(process.env.SHIP_GATE_DISCOVERY_LEVELS || '{}'); } catch { /* defaults */ }
 const levelOf = (rule) => levels[rule] ?? RULES[rule].level;

@@ -101,7 +101,7 @@ createServer((req, res) => {
 
   const hit = resolveHtml(path);
   if (hit?.redirect) {
-    res.writeHead(307, { location: hit.redirect + url.search });
+    res.writeHead(307, { location: encodeURI(hit.redirect) + url.search });
     return res.end();
   }
   if (hit?.file) return send(200, hit.file);

@@ -21,7 +21,7 @@ import { RULES } from './discovery.mjs';
 import { SOURCE_GUARDS } from './gate-rules.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT = process.env.SHIP_GATE_DIR || join(process.env.RUNNER_TEMP || '.', 'ship-gate');
+const OUT = process.env.SHIP_GATE_DIR || (process.env.RUNNER_TEMP ? join(process.env.RUNNER_TEMP, 'ship-gate') : '.ship-gate');
 const REPORTS = join(OUT, 'reports');
 const json = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 const version = readFileSync(join(HERE, '..', 'CHANGELOG.md'), 'utf8').match(/^## (v\d+\.\d+\.\d+)/m)?.[1] ?? 'unknown';

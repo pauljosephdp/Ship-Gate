@@ -230,7 +230,9 @@ monthly `full-sweep.yml`, which the template builds from the same config (writte
 
 The built site is served by `scripts/serve-static.mjs`, which behaves like
 Cloudflare Workers static assets: it applies `_redirects` and `_headers`, hides
-`.assetsignore` files, and redirects `/about` to `/about/` as Workers does. So
+`.assetsignore` files (a `dir/` line matches that folder at any depth, as in
+gitignore), and redirects `/about` to `/about/` as Workers does, percent-encoding a
+non-ASCII path in the `Location` header. So
 CSP, security headers and redirects are tested on the PR, not discovered in
 production. The gate never runs `wrangler deploy` or a remote command: some site
 configs run a remote migration whenever wrangler's build command runs.
@@ -1130,7 +1132,7 @@ Ship Gate follows web-baseline's rules too:
 | Test: feedback loop | `self-test`, ShellCheck, the README check and the fixture suite, all run before a task is done |
 | Test: evals | `evals/*.json` are real Ship Gate tasks with deterministic checks. `bash evals/run.sh` runs them in a cloud session when `CLAUDE.md`, `REVIEW.md` or `.claude/` change, and the pass rate must reach `evals/threshold` |
 | Deploy: PR review | The `reviewer` subagent runs before the first push, and the push waits for `TALLY: important=0`. Codex reviews the PR. `CODEOWNERS` names the approver |
-| Deploy: hooks as approval gates | `guard-bash.sh` blocks pushes to main (including a bare `git push origin` while on main), force pushes, `--no-verify`, tags, releases and `gh pr merge --admin`. It also blocks wrangler production writes and creating or deleting Cloudflare buckets, namespaces and databases. Only the release job tags |
+| Deploy: hooks as approval gates | `guard-bash.sh` blocks pushes to main (including a bare `git push origin` while on main), force pushes (including combined short flags such as `-fu`), `--no-verify`, tags (with or without a `v`, and pre-release tags such as `v1.2.3-rc.1`), releases and `gh pr merge --admin`. A here-string (`<<<word`) is not mistaken for a heredoc, so a command after it on the same line is still checked. It also blocks wrangler production writes (`wrangler versions secret put` included) and creating or deleting Cloudflare buckets, namespaces and databases. Only the release job tags |
 | Deploy: CI/CD | A red run is fixed from a cloud session, as on the sites (`/babysit-pr`) |
 | Maintain: closing the loop | `ci-health.yml` runs `ci-health/` (`scripts/ci-health.mjs`) weekly: control bands over Self-test |
 
@@ -1150,7 +1152,7 @@ in the workflow.
 Any repo can call it. The job needs `permissions: { actions: read, issues: write }`:
 
 ```yaml
-- uses: pauljosephdp/Ship-Gate/ci-health@v4.2.0
+- uses: pauljosephdp/Ship-Gate/ci-health@v4.2.1
   with:
     workflow: ci.yml        # the workflow to watch
     timeout-minutes: 30     # its job timeout
@@ -1254,11 +1256,11 @@ duration bands are proposed to web-baseline, alongside adopting this release.
 
 Claude Code prompt for steps 1–9:
 
-> Adopt Ship Gate v4.2.0 in this repo following pauljosephdp/Ship-Gate README
+> Adopt Ship Gate v4.2.1 in this repo following pauljosephdp/Ship-Gate README
 > "Adopting it in a site repo", steps 1–9. Carry every existing CI check into
 > `checks` rather than dropping it. Run `npm run check` and `npm run build`
 > in the session, then the discovery scan, and fix or list every failure. Open a PR
-> titled "chore: adopt ship gate v4.2.0". Do not change deploy configuration
+> titled "chore: adopt ship gate v4.2.1". Do not change deploy configuration
 > or Cloudflare settings.
 
 Run the discovery scan in a Claude Code cloud session after `npm run build`, from the site directory,

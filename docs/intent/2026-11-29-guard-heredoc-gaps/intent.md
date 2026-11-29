@@ -18,8 +18,13 @@ A second heredoc on one line (`cat <<A <<B`) was not tracked, so its body was ch
 
 ## Outcome
 
-`strip_messages` scans the command once, tracking quotes, `$( )` and `(( ))` across lines, queues every heredoc word,
-keeps the rest of the line, and skips each body to its terminator. Every misparse leaves more text checked, never less.
+`strip_messages` scans the command once, tracking quotes, `$( )`, `(( ))`, `$[ ]`, `${ }` and array subscripts across
+lines. A `<<` outside those, with a plain word (no `$` or backtick), starts a heredoc; the rest of its line is kept, the
+body starts after the first newline outside quotes and not escaped, and each terminator ends one heredoc in turn. A
+heredoc that never ends is checked as commands after all, so a misread `<<` without a matching terminator hides nothing.
+
+Review round 1 (adversarial reviewer) found three Important gaps in the first scanner: `$'EOF'` and backtick words, `<<`
+in `$[ ]`/`${ }`/subscripts, and a body that starts after a quoted or escaped newline. Each is now a failing-first case.
 
 ## Who is affected
 

@@ -19,14 +19,47 @@ block() { printf 'Blocked by .claude/hooks/guard-bash.sh: %s\n' "$1" >&2; exit 2
 # --title/--notes before looking. Then split at ; && || | newlines, $( ` ( ) { } and check every
 # piece wherever git, gh or wrangler appears in it, so prefixes (timeout, env, then, npx -y,
 # cd x &&) and global options (git -C, --no-pager) don't hide a command.
+# A heredoc is found as bash finds one: a << outside quotes and outside (( )) arithmetic, not
+# <<<. Its word is dropped and the rest of its line kept (bash runs it); the lines after it, up
+# to each terminator in turn, are the body. Quotes, $( ) and (( )) are tracked across lines.
+# Every mistake this can make leaves more text to check, never less.
 strip_messages() {
   awk '
-    hd != "" { if ($0 ~ "^[[:space:]]*" hd "[[:space:]]*\\)?[[:space:]]*$") hd = ""; next }
-    { line = $0
-      if (match(line, /(^|[^<])<<-?[[:space:]]*["\047]?[A-Za-z_][A-Za-z0-9_]*["\047]?/)) {
-        tag = substr(line, RSTART, RLENGTH); pre = (substr(tag, 1, 2) == "<<") ? 0 : 1; gsub(/^[^<]?<<-?[[:space:]]*|["\047]/, "", tag); hd = tag
-        line = substr(line, 1, RSTART - 1 + pre) }
-      print line }' |
+    BEGIN { qh = nq = sp = pd = 0; q = "" }
+    function bare(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); sub(/\)$/, "", s); sub(/[[:space:]]+$/, "", s); return s }
+    qh < nq { if (bare($0) == tag[qh]) qh++; if (qh == nq) qh = nq = 0; next }
+    { line = $0; n = length(line); out = ""; i = 1
+      while (i <= n) {
+        c = substr(line, i, 1); c2 = substr(line, i, 2)
+        if (q == "s") { if (c == "\047") q = ""; out = out c; i++; continue }
+        if (c == "\\" && q != "") { out = out c2; i += 2; continue }
+        if (q == "a") { if (c == "\047") q = ""; out = out c; i++; continue }
+        if (q == "d" && c == "\"") { q = ""; out = out c; i++; continue }
+        if (c2 == "$(" && substr(line, i + 2, 1) != "(") { sq[++sp] = q; sd[sp] = 0; q = ""; out = out c2; i += 2; continue }
+        if (q == "d") { out = out c; i++; continue }
+        if (c == "\\") { out = out c2; i += 2; continue }
+        if (c == "\047") { q = "s"; out = out c; i++; continue }
+        if (c2 == "$\047") { q = "a"; out = out c2; i += 2; continue }
+        if (c == "\"") { q = "d"; out = out c; i++; continue }
+        if (pd == 0 && c2 == "((") { pd = 2; out = out c2; i += 2; continue }
+        if (c == "(") { if (pd) pd++; else if (sp) sd[sp]++; out = out c; i++; continue }
+        if (c == ")") { if (pd) pd--; else if (sp && sd[sp]) sd[sp]--; else if (sp) q = sq[sp--]; out = out c; i++; continue }
+        if (c == "#" && (i == 1 || substr(line, i - 1, 1) ~ /[[:space:];&|(]/)) { out = out substr(line, i); break }
+        if (c2 == "<<" && pd == 0) {
+          if (substr(line, i + 2, 1) == "<") { out = out "<<<"; i += 3; continue }
+          j = i + 2; if (substr(line, j, 1) == "-") j++
+          while (substr(line, j, 1) ~ /[ \t]/) j++
+          w = ""; wq = ""
+          while (j <= n) { d = substr(line, j, 1)
+            if (wq != "") { if (d == wq) wq = ""; else w = w d; j++; continue }
+            if (d ~ /[[:space:];&|<>()]/) break
+            if (d == "\047" || d == "\"") wq = d; else if (d == "\\") { j++; w = w substr(line, j, 1) } else w = w d
+            j++ }
+          if (w != "") { tag[nq++] = w; out = out " "; i = j; continue }
+        }
+        out = out c; i++
+      }
+      print out }' |
   sed -E "s/(^|[[:space:]])(-m|--message|--body|--title|--notes|-t)([[:space:]]+|=)(\"([^\"\\\\]|\\\\.)*\"|'[^']*'|[^[:space:]]+)/\1/g"
 }
 check() { # $1: one piece of the command
